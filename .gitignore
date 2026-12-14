@@ -10,3 +10,10 @@ spark-warehouse/
 metastore_db/
 checkpoints/
 mlruns/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
