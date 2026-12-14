@@ -1,0 +1,20 @@
+{
+  "name": "citibike-postgres-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "plugin.name": "pgoutput",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "citibike",
+    "database.password": "citibike",
+    "database.dbname": "citibike",
+    "topic.prefix": "cdc",
+    "table.include.list": "public.stations,public.techniciens",
+    "publication.autocreate.mode": "filtered",
+    "slot.name": "citibike_slot",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
