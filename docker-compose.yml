@@ -73,7 +73,13 @@ services:
     image: apache/spark:3.5.1-python3
     container_name: spark
     user: root
-    command: ["sleep", "infinity"]
+    # Installe Great Expectations au démarrage, puis garde le conteneur allumé
+    command: ["bash", "-c", "pip install -q 'great_expectations>=1.0,<2'; sleep infinity"]
+    environment:
+      GX_ANALYTICS_ENABLED: "false"   # désactive l'envoi de statistiques d'usage de Great Expectations
+    dns:                      # DNS publics : évite les erreurs "Host not found"
+      - 8.8.8.8
+      - 1.1.1.1
     depends_on:
       - kafka
     ports:
@@ -81,6 +87,8 @@ services:
     volumes:
       - ./spark:/opt/project/spark
       - ./data/lake:/opt/project/lake
+      - ./quality:/opt/project/quality
+      - ./data/ivy:/tmp/.ivy2   # cache des modules Delta/Kafka : téléchargés une seule fois
 
 volumes:
   pg-data:

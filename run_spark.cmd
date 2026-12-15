@@ -1,6 +1,6 @@
 @echo off
 REM Lance un job Spark dans le conteneur "spark" avec Delta Lake et Kafka.
-REM Usage : run_spark.cmd silver\silver_batch.py
+REM Usage : run_spark.cmd spark\silver\silver_batch.py   ou   run_spark.cmd quality\validate_silver.py
 set JOB=%1
 set JOB=%JOB:\=/%
 docker exec -it spark /opt/spark/bin/spark-submit ^
@@ -9,4 +9,4 @@ docker exec -it spark /opt/spark/bin/spark-submit ^
   --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension ^
   --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog ^
   --driver-memory 2g ^
-  /opt/project/spark/%JOB%
+  /opt/project/%JOB%
