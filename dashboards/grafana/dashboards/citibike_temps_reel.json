@@ -7,7 +7,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": {
     "from": "now-6h",
@@ -261,7 +261,8 @@
             "lineWidth": 2,
             "pointSize": 5,
             "showPoints": "always"
-          }
+          },
+          "min": 0
         },
         "overrides": [
           {
@@ -370,8 +371,9 @@
           "mouseWheelZoom": true
         },
         "basemap": {
-          "type": "default",
-          "name": "Fond de carte"
+          "type": "osm-standard",
+          "name": "OpenStreetMap",
+          "config": {}
         },
         "layers": [
           {
