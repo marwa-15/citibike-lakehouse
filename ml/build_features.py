@@ -24,8 +24,10 @@ spark.sparkContext.setLogLevel("WARN")
 flows = spark.read.format("delta").load(f"{LAKE}/gold/station_flows_hourly") \
     .select("station_id", F.col("window_start").alias("hour_ts"), "departures", "arrivals")
 trips = spark.read.format("delta").load(f"{LAKE}/silver/trips")
+# jointure sur le code court de la station (format utilisé dans les trajets, ex. "5905.14")
 stations = spark.read.format("delta").load(f"{LAKE}/silver/stations") \
-    .select("station_id", "capacity")
+    .dropDuplicates(["short_name"]) \
+    .select(F.col("short_name").alias("station_id"), "capacity")
 
 # 1. Grille complète station x heure (les heures sans trajet valent 0)
 bornes = flows.agg(F.min("hour_ts").alias("debut"), F.max("hour_ts").alias("fin")).first()

@@ -102,5 +102,22 @@ services:
       - ./data/mlflow:/mlflow
       - ./data/wheels:/wheels:ro
 
+  airflow:
+    image: apache/airflow:2.10.3
+    container_name: airflow
+    user: "50000:0"            # groupe 0 : accès au socket Docker
+    depends_on:
+      - spark
+    ports:
+      - "8088:8080"            # interface Airflow : http://localhost:8088 (admin / admin)
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - /var/run/docker.sock:/var/run/docker.sock   # pour lancer les jobs dans le conteneur spark
+    command: ["bash", "-c", "airflow db migrate && (airflow users create --username admin --password admin --firstname Admin --lastname Citibike --role Admin --email admin@example.com || true) && (airflow scheduler &) && exec airflow webserver"]
+
 volumes:
   pg-data:

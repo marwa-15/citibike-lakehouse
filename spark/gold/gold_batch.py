@@ -22,8 +22,12 @@ spark.sparkContext.setLogLevel("WARN")
 
 trips = spark.read.format("delta").load(f"{LAKE}/silver/trips")
 status = spark.read.format("delta").load(f"{LAKE}/silver/station_status")
-stations = spark.read.format("delta").load(f"{LAKE}/silver/stations") \
-    .select("station_id", "name", "capacity", "lat", "lon")
+stations = spark.read.format("delta").load(f"{LAKE}/silver/stations")
+# Les trajets identifient les stations par leur code court (ex. "5905.14"), alors que le
+# flux GBFS utilise un identifiant long (UUID) : on prépare les deux clés de jointure.
+stations_by_code = stations.dropDuplicates(["short_name"]).select(
+    F.col("short_name").alias("station_id"), "name", "capacity", "lat", "lon")
+stations_by_uuid = stations.select("station_id", "capacity")
 
 
 def write(df, name):
@@ -40,13 +44,13 @@ flows = (
     .withColumn("hour", F.hour("window_start"))
     .withColumn("day_of_week", F.dayofweek("window_start"))      # 1 = dimanche
     .withColumn("is_weekend", F.col("day_of_week").isin(1, 7))
-    .join(stations, "station_id", "left")
+    .join(stations_by_code, "station_id", "left")
 )
 write(flows, "station_flows_hourly")
 
 # ---------------------------------------------------- 2. Occupation des stations (GBFS)
 occupation = (
-    status.join(stations.select("station_id", "capacity"), "station_id")
+    status.join(stations_by_uuid, "station_id")
     .withColumn("hour_ts", F.date_trunc("hour", "snapshot_ts"))
     .groupBy("station_id", "hour_ts")
     .agg(
