@@ -87,6 +87,7 @@ services:
     volumes:
       - ./spark:/opt/project/spark
       - ./data/lake:/opt/project/lake
+      - ./data/raw:/opt/project/raw:ro
       - ./quality:/opt/project/quality
       - ./data/ivy:/tmp/.ivy2   # cache des modules Delta/Kafka : téléchargés une seule fois
 

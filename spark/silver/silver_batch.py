@@ -10,6 +10,7 @@ Le job est rejouable : chaque exécution recalcule et remplace les tables Silver
 """
 import os
 
+from delta.tables import DeltaTable
 from pyspark.sql import SparkSession, Window
 from pyspark.sql import functions as F
 from pyspark.sql import types as T
@@ -31,7 +32,9 @@ def pseudo(col):
 def write(df, name):
     df.write.format("delta").mode("overwrite").option("overwriteSchema", "true") \
         .save(f"{LAKE}/silver/{name}")
-    print(f"silver/{name} : {spark.read.format('delta').load(f'{LAKE}/silver/{name}').count():,} lignes")
+    n = spark.read.format("delta").load(f"{LAKE}/silver/{name}").count()
+    print(f"silver/{name} : {n:,} lignes")
+    return n
 
 
 # ---------------------------------------------------------------- 1. TRAJETS
@@ -46,6 +49,14 @@ trips_raw = (
     .select(F.from_json("value", trip_schema).alias("t"), "ingestion_ts")
     .select("t.*", "ingestion_ts")
 )
+
+# Chemin batch (Lambda) : l'historique chargé depuis les CSV, s'il existe
+HISTORY = f"{LAKE}/bronze/trips_history"
+if DeltaTable.isDeltaTable(spark, HISTORY):
+    history = spark.read.format("delta").load(HISTORY).select(*trip_schema.fieldNames(), "ingestion_ts")
+    trips_raw = trips_raw.unionByName(history)
+    print("Historique batch trouvé : fusion avec les trajets reçus par Kafka")
+
 n_raw = trips_raw.count()
 
 trips = (
@@ -77,8 +88,8 @@ trips = (
     .withColumn("trip_date", F.to_date("started_at"))
     .withColumn("start_hour", F.hour("started_at"))
 )
-write(trips, "trips")
-print(f"   ({n_raw:,} trajets en Bronze, {n_raw - trips.count():,} rejetés par le nettoyage)")
+n_trips = write(trips, "trips")
+print(f"   ({n_raw:,} trajets en Bronze, {n_raw - n_trips:,} rejetés ou doublons)")
 
 # ---------------------------------------------------------------- 2. RELEVÉS GBFS
 status_schema = T.StructType([
