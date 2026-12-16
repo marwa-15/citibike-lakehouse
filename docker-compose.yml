@@ -73,13 +73,11 @@ services:
     image: apache/spark:3.5.1-python3
     container_name: spark
     user: root
-    # Installe Great Expectations au démarrage, puis garde le conteneur allumé
-    command: ["bash", "-c", "pip install -q 'great_expectations>=1.0,<2'; sleep infinity"]
+    # Installation HORS LIGNE depuis data/wheels (préparé une fois avec prepare_offline.cmd)
+    command: ["bash", "-c", "pip install -q --no-index --find-links /opt/project/wheels/spark38 -r /opt/project/wheels/spark38/requirements-py38.txt; sleep infinity"]
     environment:
       GX_ANALYTICS_ENABLED: "false"   # désactive l'envoi de statistiques d'usage de Great Expectations
-    dns:                      # DNS publics : évite les erreurs "Host not found"
-      - 8.8.8.8
-      - 1.1.1.1
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     depends_on:
       - kafka
     ports:
@@ -89,7 +87,20 @@ services:
       - ./data/lake:/opt/project/lake
       - ./data/raw:/opt/project/raw:ro
       - ./quality:/opt/project/quality
+      - ./ml:/opt/project/ml
+      - ./data/wheels:/opt/project/wheels:ro
       - ./data/ivy:/tmp/.ivy2   # cache des modules Delta/Kafka : téléchargés une seule fois
+
+  mlflow:
+    image: python:3.11-slim
+    container_name: mlflow
+    # Installation HORS LIGNE depuis data/wheels (préparé une fois avec prepare_offline.cmd)
+    command: ["bash", "-c", "pip install -q --no-index --find-links /wheels/mlflow mlflow==2.16.2 'sqlalchemy<2.1' && mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts"]
+    ports:
+      - "5000:5000"            # interface MLflow : http://localhost:5000
+    volumes:
+      - ./data/mlflow:/mlflow
+      - ./data/wheels:/wheels:ro
 
 volumes:
   pg-data:
