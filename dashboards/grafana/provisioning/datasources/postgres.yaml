@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: Citibike PostgreSQL
+    uid: citibike-pg
+    type: postgres
+    url: postgres:5432
+    user: citibike
+    database: citibike
+    isDefault: true
+    secureJsonData:
+      password: citibike
+    jsonData:
+      database: citibike
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false

@@ -4,7 +4,7 @@ Chaque tâche lance un job Spark dans le conteneur "spark" (via le socket Docker
 exactement comme run_spark.cmd. Si une tâche échoue, les suivantes ne s'exécutent pas :
 par exemple, un contrôle Great Expectations en échec bloque Gold et le ML.
 
-    silver -> qualite -> gold -> features -> entrainement
+    silver -> qualite -> gold -> features -> entrainement -> export -> scoring
 
 L'ingestion (Kafka -> Bronze) tourne en continu à part (bronze_streaming.py) ;
 l'historique (bronze_batch_history.py) n'est chargé qu'une fois.
@@ -53,7 +53,7 @@ default_args = {
 
 with DAG(
     dag_id="citibike_pipeline",
-    description="Silver -> Great Expectations -> Gold -> features -> GBT (MLflow)",
+    description="Silver -> Great Expectations -> Gold -> features -> GBT (MLflow) -> dashboards",
     default_args=default_args,
     start_date=datetime(2026, 12, 1),
     schedule="@daily",
@@ -93,4 +93,16 @@ with DAG(
         op_args=["ml/train_model.py", "0.3"],
     )
 
-    silver >> qualite >> gold >> features >> entrainement
+    export = PythonOperator(
+        task_id="export_serving_postgres",
+        python_callable=run_spark_job,
+        op_args=["spark/serving/export_serving.py"],
+    )
+
+    scoring = PythonOperator(
+        task_id="scoring_stations",
+        python_callable=run_spark_job,
+        op_args=["spark/speed/score_stations.py"],
+    )
+
+    silver >> qualite >> gold >> features >> entrainement >> export >> scoring
