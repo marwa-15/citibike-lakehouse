@@ -1,6 +1,6 @@
 # Citi Bike Lakehouse : prévision de la disponibilité des vélos
 
-Projet **Processus Décisionnel Big Data** (trinôme).
+Projet **Processus Décisionnel Big Data** (binome).
 
 Plateforme décisionnelle de bout en bout sur les **données réelles de Citi Bike (New York)**.
 Elle prévoit, station par station, le nombre de vélos disponibles dans l'heure, et signale
