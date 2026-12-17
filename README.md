@@ -1,4 +1,4 @@
-#Citi Bike Lakehouse : prévision de la disponibilité des vélos
+Citi Bike Lakehouse : prévision de la disponibilité des vélos
 
 Projet **Processus Décisionnel Big Data** (binome).
 
