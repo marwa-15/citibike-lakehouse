@@ -1,0 +1,125 @@
+# Catalogue de métadonnées de la plateforme Citi Bike.
+# Rempli à la main (sens métier, responsable, sensibilité, conservation) ;
+# le script spark/governance/build_catalog.py le complète automatiquement
+# (schéma, nombre de lignes, taille, dernière mise à jour) et le publie
+# dans docs/catalogue_donnees.md et dans PostgreSQL (serving.data_catalog).
+#
+# Sensibilité : publique | interne | personnelle (donnée personnelle, RGPD)
+
+proprietaires:
+  ingestion: "Membre 1 - ingestion, lakehouse et qualité"
+  analytics: "Membre 2 - analytics et ML"
+  restitution: "Membre 3 - orchestration, visualisation et gouvernance"
+
+tables:
+  - nom: bronze.events
+    chemin: bronze/events
+    couche: Bronze
+    description: "Messages Kafka bruts (trajets rejoués, relevés GBFS, CDC PostgreSQL), sans aucune transformation."
+    source: "Kafka : trips, gbfs_station_status, cdc.public.*"
+    proprietaire: ingestion
+    sensibilite: personnelle
+    colonnes_sensibles: {value: "contient le JSON brut, dont les noms et téléphones des techniciens (CDC)"}
+    conservation: "12 mois"
+
+  - nom: bronze.trips_history
+    chemin: bronze/trips_history
+    couche: Bronze
+    description: "Historique des trajets Citi Bike (CSV mensuels), chargé par le chemin batch."
+    source: "Fichiers CSV publics Citi Bike (juillet-septembre 2024)"
+    proprietaire: ingestion
+    sensibilite: personnelle
+    colonnes_sensibles: {ride_id: "identifiant de trajet", start_lat: "position GPS", start_lng: "position GPS", end_lat: "position GPS", end_lng: "position GPS"}
+    conservation: "12 mois"
+
+  - nom: silver.trips
+    chemin: silver/trips
+    couche: Silver
+    description: "Trajets nettoyés, typés, dédoublonnés ; identifiant haché et positions arrondies (~100 m)."
+    source: "bronze.events (topic trips) + bronze.trips_history"
+    proprietaire: ingestion
+    sensibilite: interne
+    colonnes_sensibles: {ride_id: "pseudonymisé (SHA-256 salé)", start_lat: "arrondi à 3 décimales", end_lat: "arrondi à 3 décimales"}
+    conservation: "24 mois"
+
+  - nom: silver.station_status
+    chemin: silver/station_status
+    couche: Silver
+    description: "Relevés temps réel GBFS nettoyés : vélos et bornes disponibles par station."
+    source: "bronze.events (topic gbfs_station_status)"
+    proprietaire: ingestion
+    sensibilite: publique
+    conservation: "24 mois"
+
+  - nom: silver.stations
+    chemin: silver/stations
+    couche: Silver
+    description: "État actuel de chaque station (dernier événement CDC) : nom, position, capacité."
+    source: "bronze.events (topic cdc.public.stations)"
+    proprietaire: ingestion
+    sensibilite: publique
+    conservation: "tant que la station existe"
+
+  - nom: silver.techniciens
+    chemin: silver/techniciens
+    couche: Silver
+    description: "Techniciens de rééquilibrage, sans nom, prénom ni téléphone (identifiant pseudonymisé)."
+    source: "bronze.events (topic cdc.public.techniciens)"
+    proprietaire: ingestion
+    sensibilite: interne
+    colonnes_sensibles: {technicien_pseudo: "pseudonyme (SHA-256 salé)"}
+    conservation: "durée du contrat + 12 mois"
+
+  - nom: gold.station_flows_hourly
+    chemin: gold/station_flows_hourly
+    couche: Gold
+    description: "Départs, arrivées et flux net par station et par heure."
+    source: "silver.trips, silver.stations"
+    proprietaire: analytics
+    sensibilite: publique
+    conservation: "5 ans (agrégé, non personnel)"
+
+  - nom: gold.station_status_hourly
+    chemin: gold/station_status_hourly
+    couche: Gold
+    description: "Occupation moyenne des stations par heure, part du temps vide ou pleine."
+    source: "silver.station_status, silver.stations"
+    proprietaire: analytics
+    sensibilite: publique
+    conservation: "5 ans"
+
+  - nom: gold.kpi_daily
+    chemin: gold/kpi_daily
+    couche: Gold
+    description: "Indicateurs par jour : trajets, durée moyenne, part d'abonnés et de vélos électriques."
+    source: "silver.trips"
+    proprietaire: analytics
+    sensibilite: publique
+    conservation: "5 ans"
+
+  - nom: gold.cube_trips
+    chemin: gold/cube_trips
+    couche: Gold
+    description: "Cube GROUP BY CUBE(jour, heure, type d'usager, type de vélo)."
+    source: "silver.trips"
+    proprietaire: analytics
+    sensibilite: publique
+    conservation: "5 ans"
+
+  - nom: gold.ml_features
+    chemin: gold/ml_features
+    couche: Gold
+    description: "Features ML : une ligne par station et par heure, avec décalages et cibles (heure suivante)."
+    source: "gold.station_flows_hourly, silver.stations, silver.trips"
+    proprietaire: analytics
+    sensibilite: publique
+    conservation: "24 mois"
+
+  - nom: gold.station_risk
+    chemin: gold/station_risk
+    couche: Gold
+    description: "Dernier scoring temps réel : vélos prévus dans 1 h et risque (vide / pleine / ok)."
+    source: "bronze.events (GBFS en direct), gold.ml_features, modèles GBT"
+    proprietaire: restitution
+    sensibilite: publique
+    conservation: "dernier calcul (historique dans serving.station_risk_history)"

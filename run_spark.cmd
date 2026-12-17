@@ -9,4 +9,4 @@ docker exec -it spark /opt/spark/bin/spark-submit ^
   --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension ^
   --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog ^
   --driver-memory 3g ^
-  /opt/project/%JOB% %2 %3
+  /opt/project/%JOB% %2 %3 %4 %5 %6 %7 %8 %9

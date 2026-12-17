@@ -88,6 +88,8 @@ services:
       - ./data/raw:/opt/project/raw:ro
       - ./quality:/opt/project/quality
       - ./ml:/opt/project/ml
+      - ./governance:/opt/project/governance:ro
+      - ./docs:/opt/project/docs
       - ./data/wheels:/opt/project/wheels:ro
       - ./data/ivy:/tmp/.ivy2   # cache des modules Delta/Kafka : téléchargés une seule fois
 

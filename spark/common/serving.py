@@ -37,6 +37,12 @@ def _clean(v):
 
 def write_table(pdf: pd.DataFrame, table: str, mode: str = "replace", comment: str = None):
     """mode = 'replace' (recrée la table) ou 'append' (ajoute des lignes)."""
+    import datetime
+    pdf = pdf.copy()
+    for c in pdf.columns:            # dates Python -> vraies dates (sinon TEXT dans PostgreSQL)
+        if pdf[c].dtype == object and pdf[c].map(
+                lambda v: isinstance(v, datetime.date) or v is None).all() and pdf[c].notna().any():
+            pdf[c] = pd.to_datetime(pdf[c])
     cols = ", ".join(f'"{c}" {_pg_type(t)}' for c, t in pdf.dtypes.items())
     with psycopg2.connect(**PG) as conn, conn.cursor() as cur:
         cur.execute("CREATE SCHEMA IF NOT EXISTS serving")
